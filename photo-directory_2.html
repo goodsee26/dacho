@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>写真名簿</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #e2e0d8;
+    --text: #1a1917;
+    --text-muted: #888580;
+    --accent: #2d5a3d;
+    --accent-light: #eaf2ed;
+    --danger: #c0392b;
+    --radius: 10px;
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .logo {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.02em;
+  }
+
+  .logo span {
+    color: var(--accent);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .btn:hover { background: var(--bg); }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .btn-primary:hover { background: #234a31; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    margin-bottom: 1.5rem;
+  }
+
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-light);
+  }
+
+  .drop-zone svg {
+    display: block;
+    margin: 0 auto 12px;
+    color: var(--text-muted);
+  }
+
+  .drop-zone .drop-title {
+    font-size: 15px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+
+  .drop-zone .drop-sub {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  #file-input { display: none; }
+
+  .stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .stats-count {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 20px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: visible;
+    position: relative;
+    transition: box-shadow 0.15s;
+  }
+
+  .card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  }
+
+  .card .img-wrap {
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .card .img-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .card .no-img {
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+  }
+
+  .card .name-wrap {
+    padding: 8px 8px 10px;
+  }
+
+  .card .name-input {
+    width: 100%;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    text-align: center;
+    color: var(--text);
+    border: none;
+    background: transparent;
+    outline: none;
+    cursor: text;
+    border-radius: 4px;
+    padding: 2px 4px;
+    transition: background 0.15s;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    line-height: 1.5;
+    resize: none;
+    display: block;
+    overflow: hidden;
+    height: auto;
+    min-height: 1.5em;
+  }
+
+  .card .name-input:focus {
+    background: var(--bg);
+  }
+
+  .del-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.9);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.15s;
+    color: var(--danger);
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .card:hover .del-btn { opacity: 1; }
+
+  .empty {
+    text-align: center;
+    padding: 4rem 1rem;
+    color: var(--text-muted);
+  }
+
+  .empty svg { display: block; margin: 0 auto 12px; opacity: 0.3; }
+  .empty p { font-size: 14px; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 100px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">写真<span>名簿</span></div>
+  <div class="header-actions">
+    <button class="btn" onclick="document.getElementById('file-input').click()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      写真を追加
+    </button>
+    <button class="btn btn-primary" id="pdf-btn" onclick="exportPDF()" disabled>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      PDFで出力
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="drop-zone" id="drop-zone">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    <div class="drop-title">写真をドラッグ＆ドロップ</div>
+    <div class="drop-sub">またはクリックして選択（複数可）</div>
+  </div>
+  <input type="file" id="file-input" accept="image/*" multiple>
+
+  <div class="stats" id="stats" style="display:none;">
+    <span class="stats-count" id="stats-count"></span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="empty" id="empty">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <p>写真を追加すると名簿が作られます</p>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let people = [];
+
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const grid = document.getElementById('grid');
+const empty = document.getElementById('empty');
+const pdfBtn = document.getElementById('pdf-btn');
+const stats = document.getElementById('stats');
+
+function fileNameToName(filename) {
+  return filename.replace(/\.[^/.]+$/, '').replace(/[_\-]/g, ' ').trim();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function loadFiles(files) {
+  const imgs = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (!imgs.length) return;
+  imgs.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      people.push({ img: ev.target.result, name: fileNameToName(file.name) });
+      render();
+    };
+    reader.readAsDataURL(file);
+  });
+  showToast(`${imgs.length}枚追加しました`);
+}
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  loadFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => { loadFiles(e.target.files); fileInput.value = ''; });
+
+function deletePerson(i) {
+  const name = people[i].name;
+  people.splice(i, 1);
+  render();
+  showToast(`「${name}」を削除しました`);
+}
+
+function updateName(i, val) { people[i].name = val; }
+
+function render() {
+  const count = people.length;
+  document.getElementById('stats-count').textContent = `${count}人登録済み`;
+  stats.style.display = count ? 'flex' : 'none';
+  empty.style.display = count ? 'none' : 'block';
+  pdfBtn.disabled = count === 0;
+
+  grid.innerHTML = people.map((p, i) => `
+    <div class="card">
+      ${p.img
+        ? `<div class="img-wrap"><img src="${p.img}" alt="${p.name}"></div>`
+        : `<div class="no-img"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>`}
+      <div class="name-wrap">
+        <textarea class="name-input" onchange="updateName(${i}, this.value)" placeholder="名前を入力">${p.name.replace(/</g,'&lt;')}</textarea>
+      </div>
+      <button class="del-btn" onclick="deletePerson(${i})" title="削除">✕</button>
+    </div>
+  `).join('');
+
+  // auto-resize textareas
+  setTimeout(() => {
+    document.querySelectorAll('.name-input').forEach(ta => {
+      ta.style.height = 'auto';
+      ta.style.height = ta.scrollHeight + 'px';
+      ta.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = this.scrollHeight + 'px';
+      });
+    });
+  }, 0);
+}
+
+function cropToSquare(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const size = Math.min(img.width, img.height);
+      const sx = (img.width - size) / 2;
+      const sy = (img.height - size) / 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext('2d').drawImage(img, sx, sy, size, size, 0, 0, size, size);
+      resolve(canvas.toDataURL('image/jpeg', 0.92));
+    };
+    img.src = src;
+  });
+}
+
+async function exportPDF() {
+  if (people.length === 0) return;
+  pdfBtn.disabled = true;
+  pdfBtn.textContent = '生成中...';
+
+  // Build a hidden print container with proper Japanese font
+  const printDiv = document.createElement('div');
+  printDiv.style.cssText = `
+    position: fixed; left: -9999px; top: 0;
+    width: 794px; background: white;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 20px;
+    box-sizing: border-box;
+  `;
+
+  // Title bar
+  const titleBar = document.createElement('div');
+  titleBar.style.cssText = 'background:#2d5a3d;color:white;text-align:center;padding:8px;font-weight:bold;font-size:14px;margin-bottom:16px;border-radius:4px;';
+  titleBar.textContent = 'Photo Directory';
+  printDiv.appendChild(titleBar);
+
+  // Grid: 5 columns
+  const gridDiv = document.createElement('div');
+  gridDiv.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:12px;';
+
+  for (const p of people) {
+    const card = document.createElement('div');
+    card.style.cssText = 'background:white;border:1px solid #e2e0d8;border-radius:8px;overflow:hidden;text-align:center;';
+
+    if (p.img) {
+      const img = document.createElement('img');
+      img.src = p.img;
+      img.style.cssText = 'width:100%;height:auto;display:block;';
+      card.appendChild(img);
+    }
+
+    const nameDiv = document.createElement('div');
+    nameDiv.style.cssText = 'font-size:11px;font-weight:500;padding:6px 4px;word-break:break-word;line-height:1.4;font-family:"Noto Sans JP",sans-serif;';
+    nameDiv.textContent = p.name;
+    card.appendChild(nameDiv);
+    gridDiv.appendChild(card);
+  }
+
+  printDiv.appendChild(gridDiv);
+  document.body.appendChild(printDiv);
+
+  // Wait for images to load
+  await new Promise(r => setTimeout(r, 500));
+
+  try {
+    const canvas = await html2canvas(printDiv, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false
+    });
+
+    const { jsPDF } = window.jspdf;
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    const pdfW = 210;
+    const pdfH = (canvas.height / canvas.width) * pdfW;
+
+    const doc = new jsPDF({
+      orientation: pdfH > pdfW ? 'portrait' : 'landscape',
+      unit: 'mm',
+      format: pdfH <= 297 ? 'a4' : [pdfW, pdfH]
+    });
+
+    doc.addImage(imgData, 'JPEG', 0, 0, pdfW, Math.min(pdfH, 297));
+
+    // If content overflows one page, add more pages
+    if (pdfH > 297) {
+      let remaining = pdfH - 297;
+      let offset = 297;
+      while (remaining > 0) {
+        doc.addPage();
+        const sliceH = Math.min(remaining, 297);
+        const sy = (offset / pdfH) * canvas.height;
+        const sh = (sliceH / pdfH) * canvas.height;
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = sh;
+        sliceCanvas.getContext('2d').drawImage(canvas, 0, sy, canvas.width, sh, 0, 0, canvas.width, sh);
+        doc.addImage(sliceCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pdfW, sliceH);
+        offset += sliceH;
+        remaining -= sliceH;
+      }
+    }
+
+    doc.save('photo-directory.pdf');
+  } finally {
+    document.body.removeChild(printDiv);
+    pdfBtn.disabled = false;
+    pdfBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> PDFで出力`;
+    showToast('PDFを保存しました');
+  }
+}
+
+render();
+</script>
+</body>
+</html>
